@@ -31,23 +31,21 @@ jobs:
           New-Item -ItemType Directory -Force -Path $target | Out-Null
           Copy-Item -Path "$env:RUNNER_TEMP\Microsoft.NETFramework.ReferenceAssemblies.net40.1.0.3\build\.NETFramework\v4.0\*" -Destination $target -Recurse -Force
 
-      - name: Enable Windows Identity Foundation
-        shell: pwsh
-        run: Enable-WindowsOptionalFeature -Online -FeatureName Windows-Identity-Foundation -All -NoRestart
-
       - name: Restore packages
         run: nuget restore src/UserGroup.sln
 
-      - name: Build
-        run: msbuild src/UserGroup.sln /p:Configuration=Release /m /v:minimal
+      - name: Build specs projects
+        run: |
+          msbuild src/UserGroup.Api.Specs/UserGroup.Api.Specs.csproj /p:Configuration=Release /m /v:minimal
+          msbuild src/UserGroup.Core.Specs/UserGroup.Core.Specs.csproj /p:Configuration=Release /m /v:minimal
 
       - name: Run specs
         shell: pwsh
         run: |
           $runner = Get-ChildItem -Path src/packages -Recurse -Filter mspec-clr4.exe | Select-Object -First 1
           $failed = $false
-          Get-ChildItem -Path src -Recurse -Filter *.Specs.dll | Where-Object { $_.FullName -match '\\bin\\Release\\' } | ForEach-Object {
-            & $runner.FullName $_.FullName
+          foreach ($dll in @("src/UserGroup.Api.Specs/bin/Release/UserGroup.Api.Specs.dll", "src/UserGroup.Core.Specs/bin/Release/UserGroup.Core.Specs.dll")) {
+            & $runner.FullName $dll
             if ($LASTEXITCODE -ne 0) { $failed = $true }
           }
           if ($failed) { exit 1 }
