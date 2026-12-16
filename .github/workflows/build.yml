@@ -23,6 +23,14 @@ jobs:
 
       - uses: nuget/setup-nuget@v2
 
+      - name: Install .NET Framework 4.0 targeting pack
+        shell: pwsh
+        run: |
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net40 -Version 1.0.3 -OutputDirectory $env:RUNNER_TEMP
+          $target = Join-Path ${env:ProgramFiles(x86)} "Reference Assemblies\Microsoft\Framework\.NETFramework\v4.0"
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          Copy-Item -Path "$env:RUNNER_TEMP\Microsoft.NETFramework.ReferenceAssemblies.net40.1.0.3\build\.NETFramework\v4.0\*" -Destination $target -Recurse -Force
+
       - name: Restore packages
         run: nuget restore src/UserGroup.sln
 
