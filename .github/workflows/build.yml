@@ -1,0 +1,50 @@
+name: build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - fix/dependency-security-updates
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: nuget/setup-nuget@v2
+
+      - name: Install .NET Framework 4.0 targeting pack
+        shell: pwsh
+        run: |
+          nuget install Microsoft.NETFramework.ReferenceAssemblies.net40 -Version 1.0.3 -OutputDirectory $env:RUNNER_TEMP
+          $target = Join-Path ${env:ProgramFiles(x86)} "Reference Assemblies\Microsoft\Framework\.NETFramework\v4.0"
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          Copy-Item -Path "$env:RUNNER_TEMP\Microsoft.NETFramework.ReferenceAssemblies.net40.1.0.3\build\.NETFramework\v4.0\*" -Destination $target -Recurse -Force
+
+      - name: Restore packages
+        run: nuget restore src/UserGroup.sln
+
+      - name: Build specs projects
+        run: |
+          msbuild src/UserGroup.Api.Specs/UserGroup.Api.Specs.csproj /p:Configuration=Release /m /v:minimal
+          msbuild src/UserGroup.Core.Specs/UserGroup.Core.Specs.csproj /p:Configuration=Release /m /v:minimal
+
+      - name: Run specs
+        shell: pwsh
+        run: |
+          $runner = Get-ChildItem -Path src/packages -Recurse -Filter mspec-clr4.exe | Select-Object -First 1
+          $failed = $false
+          foreach ($dll in @("src/UserGroup.Api.Specs/bin/Release/UserGroup.Api.Specs.dll", "src/UserGroup.Core.Specs/bin/Release/UserGroup.Core.Specs.dll")) {
+            & $runner.FullName $dll
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
