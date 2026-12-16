@@ -16,7 +16,7 @@ module.exports = function(config) {
     files: [
 
        // The Components
-      './src/**/Scripts/jquery-2.0.3.js',
+      './src/**/Scripts/jquery-3.7.1.js',
       './src/**/Scripts/angular.js',
       './src/**/Scripts/angular-mocks.js',
       './src/**/Scripts/angular-route.js',

@@ -1,0 +1,41 @@
+name: build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - fix/dependency-security-updates
+      - tmp/ci-baseline-deps
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - uses: nuget/setup-nuget@v2
+
+      - name: Restore packages
+        run: nuget restore src/UserGroup.sln
+
+      - name: Build
+        run: msbuild src/UserGroup.sln /p:Configuration=Release /m /v:minimal
+
+      - name: Run specs
+        shell: pwsh
+        run: |
+          $runner = Get-ChildItem -Path src/packages -Recurse -Filter mspec-clr4.exe | Select-Object -First 1
+          $failed = $false
+          Get-ChildItem -Path src -Recurse -Filter *.Specs.dll | Where-Object { $_.FullName -match '\\bin\\Release\\' } | ForEach-Object {
+            & $runner.FullName $_.FullName
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
